@@ -1,129 +1,327 @@
-/* Цвета берём из темы Telegram: SDK сам ставит переменные --tg-theme-* на <html>.
-   Вторые значения — запасные для обычного браузера. */
+/* ===== Цвета и общие значения =====
+   Дизайн «Голограмма»: светлый фон, тёмно-серый текст, переливающийся градиент.
+   Тема Telegram намеренно не используется: у бренда своя палитра. */
 :root {
-  --bg: var(--tg-theme-bg-color, #ffffff);
-  --bg2: var(--tg-theme-secondary-bg-color, #f2f2f7);
-  --text: var(--tg-theme-text-color, #111111);
-  --hint: var(--tg-theme-hint-color, #8e8e93);
-  --accent: var(--tg-theme-button-color, #2481cc);
-  --accent-text: var(--tg-theme-button-text-color, #ffffff);
-  --radius: 14px;
+  --bg: #FBFAFF;
+  --card: #FFFFFF;
+  --text: #2E3242;
+  --muted: #555A6E;
+  --dark: #2E3242;
+  --soft: #F1EFFA;
+  --line: #EEEDF5;
+  --skeleton: #EEEDF7;
+  --ring: #8C7EF0;
+  --mark: #EEDCFF;
+  --holo: linear-gradient(120deg, #C9D6FF 0%, #E2CCFF 35%, #FFD3E8 68%, #D3F7EE 100%);
+  --holo-soft: linear-gradient(120deg, #C9D6FF, #E2CCFF 50%, #FFD3E8);
+  --shadow: 0 6px 20px rgba(120, 110, 190, 0.12);
+  --title-font: Oswald, "Arial Narrow", sans-serif;
 }
 
-/* Базовый сброс и шрифт. Нижний отступ — чтобы плавающая кнопка не закрывала товары. */
+/* Базовый сброс. Ширина ограничена, чтобы на компьютере каталог не растягивался. */
 * { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--bg); }
 body {
-  font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
-  background: var(--bg2);
+  font-family: Manrope, -apple-system, system-ui, sans-serif;
   color: var(--text);
-  padding-bottom: 90px;
-}
-button { font: inherit; cursor: pointer; }
-
-/* Шапка прилипает к верху при прокрутке. */
-header {
-  position: sticky; top: 0; z-index: 5;
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 12px 16px;
   background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
 }
-header h1 { font-size: 20px; }
-.cart-btn {
-  border: none; border-radius: 999px;
-  padding: 8px 14px;
-  background: var(--bg2); color: var(--text);
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: none; background: none; }
+[hidden] { display: none !important; }
+
+.app {
+  max-width: 560px;
+  margin: 0 auto;
+  min-height: 100vh;
+  /* Место под нижнюю кнопку, чтобы она не закрывала последние товары. */
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+.app.app--order { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+
+/* ===== Иконки: обводка, цвет берётся из currentColor ===== */
+.icon {
+  width: 20px; height: 20px;
+  fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.icon--sm { width: 18px; height: 18px; }
+.icon--xs { width: 16px; height: 16px; stroke-width: 2.4; }
+.icon--big { width: 52px; height: 52px; stroke-width: 1.6; }
+.icon--bold { stroke-width: 3; }
+.icon--muted { color: var(--muted); }
+.icon--light { color: #FFFFFF; }
+
+/* ===== Шапка каталога с градиентом ===== */
+.hero {
+  position: relative; overflow: hidden;
+  padding: 16px 0 20px;
+  border-radius: 0 0 32px 32px;
+  background: var(--holo);
+  display: flex; flex-direction: column; gap: 18px;
+}
+.hero-star {
+  position: absolute; top: 40px; right: -30px;
+  width: 120px; height: 120px;
+  fill: rgba(255, 255, 255, 0.4);
+  stroke: rgba(255, 255, 255, 0.4); stroke-width: 1.5; stroke-linejoin: round;
+}
+.hero-top {
+  position: relative; padding: 0 16px; height: 48px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+/* Кнопки справа в шапке: вид плиток и поиск. */
+.hero-actions { display: flex; gap: 8px; }
+.brand-logo {
+  width: 44px; height: 44px; border-radius: 50%;
+  object-fit: cover; border: 2px solid #FFFFFF;
+}
+.brand-name { font-family: var(--title-font); font-weight: 600; font-size: 20px; letter-spacing: 1px; }
+.hero-title {
+  position: relative; padding: 0 16px;
+  font-family: var(--title-font); font-weight: 500;
+  font-size: 36px; line-height: 44px; letter-spacing: 0.5px;
 }
 
-/* Фильтр категорий: горизонтальная прокрутка на узких экранах, без полосы прокрутки. */
+/* Круглая кнопка с иконкой (поиск, назад, закрыть). */
+.icon-btn {
+  width: 44px; height: 44px; flex-shrink: 0;
+  border-radius: 50%; background: rgba(255, 255, 255, 0.7);
+  display: flex; align-items: center; justify-content: center;
+}
+.icon-btn--soft { background: var(--soft); }
+
+/* ===== Категории: прокрутка вбок без полосы прокрутки ===== */
 .chips {
+  position: relative;
   display: flex; gap: 8px;
+  padding: 0 16px;
   overflow-x: auto; scrollbar-width: none;
-  padding: 10px 16px;
+  scroll-padding: 0 16px;
 }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
-  border: none; border-radius: 999px;
-  padding: 7px 14px; white-space: nowrap;
-  background: var(--bg); color: var(--text);
+  height: 40px; padding: 0 16px; flex-shrink: 0;
+  border-radius: 20px; white-space: nowrap;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 14px; font-weight: 500;
 }
-.chip.active { background: var(--accent); color: var(--accent-text); }
+.chip--active { background: var(--dark); color: #FFFFFF; font-weight: 600; }
+.chip--filter { width: 44px; padding: 0; display: flex; align-items: center; justify-content: center; }
+.chip--soft { background: var(--soft); }
+.chip--soft.chip--active { background: var(--dark); }
 
-/* Сетка товаров: auto-fill сам решает, сколько колонок влезет.
-   На телефоне выходит 2 колонки, на компьютере — больше. */
+/* ===== Сетка карточек: всегда 2 колонки (или 1 в режиме крупных плиток) ===== */
 .grid {
-  display: grid; gap: 10px;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  padding: 4px 16px 16px;
+  padding: 16px 16px 0;
+  display: grid; gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* Крупные плитки: всегда одна в ряд, на любой ширине экрана. */
+.grid--wide { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.grid--wide .card { padding: 10px; gap: 10px; border-radius: 26px; }
+.grid--wide .card-img { aspect-ratio: 4 / 3; border-radius: 20px; }
+.grid--wide .card-name { font-size: 17px; }
+.grid--wide .card-desc { font-size: 14px; line-height: 20px; }
+.grid--wide .price { font-size: 16px; }
+
 .card {
-  display: flex; flex-direction: column;
-  background: var(--bg); border-radius: var(--radius);
-  overflow: hidden;
+  border-radius: 22px; background: var(--card); box-shadow: var(--shadow);
+  padding: 8px;
+  display: flex; flex-direction: column; gap: 8px;
 }
-.card img {
-  display: block; width: 100%; aspect-ratio: 1;
-  object-fit: cover; background: var(--bg2);
+/* Товар уже в корзине: лёгкая лиловая обводка. */
+.card--in-cart { box-shadow: 0 0 0 2px #E2CCFF, var(--shadow); }
+.card-img {
+  width: 100%; aspect-ratio: 5 / 4;
+  border-radius: 16px; overflow: hidden;
 }
-.card-body { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 10px; }
-.name { font-size: 14px; line-height: 1.3; }
-.price { font-weight: 600; }
+.card-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.card-text { padding: 0 4px; display: flex; flex-direction: column; gap: 2px; }
+.card-name { font-size: 14px; font-weight: 600; }
+/* Описание обрезаем до 2 строк, чтобы карточки были одной высоты. */
+.card-desc {
+  font-size: 12px; line-height: 16px; color: var(--muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.card-foot {
+  margin-top: auto; padding: 0 4px 4px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.price { font-size: 14px; font-weight: 700; }
 
-/* Кнопка «В корзину» и счётчик +/- прижаты к низу карточки,
-   чтобы при разной длине названий кнопки стояли на одной линии. */
-.btn {
-  margin-top: auto; border: none; border-radius: 10px;
-  padding: 9px;
-  background: var(--accent); color: var(--accent-text);
-  font-weight: 500;
+/* Тёмная квадратная кнопка «+». */
+.add-btn {
+  width: 44px; height: 44px; flex-shrink: 0;
+  border-radius: 14px; background: var(--dark); color: #FFFFFF;
+  display: flex; align-items: center; justify-content: center;
 }
-.btn.secondary { background: var(--bg2); color: var(--text); }
+.add-btn .icon { width: 18px; height: 18px; stroke-width: 2.2; }
+
+/* Счётчик − N +. В карточке каталога — на всю ширину и с градиентом. */
 .stepper {
-  margin-top: auto;
-  display: flex; justify-content: space-between; align-items: center;
-  background: var(--bg2); border-radius: 10px;
+  display: flex; align-items: center; height: 44px;
+  border-radius: 14px; background: var(--soft);
 }
-.stepper button {
-  width: 36px; height: 36px; border: none;
-  background: none; color: var(--accent); font-size: 20px;
-}
+.stepper button { width: 44px; height: 44px; font-size: 20px; }
+.stepper-count { min-width: 24px; text-align: center; font-weight: 700; }
+.stepper--wide { width: 100%; justify-content: space-between; background: var(--holo-soft); }
+.stepper--wide .stepper-count { font-size: 14px; }
 
-/* Плавающая кнопка корзины — только для обычного браузера.
-   В Telegram вместо неё работает нативная MainButton. */
-.float-bar {
-  position: fixed; left: 16px; right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  display: none;
-  border: none; border-radius: 12px; padding: 14px;
-  background: var(--accent); color: var(--accent-text);
-  font-size: 16px; font-weight: 600;
-}
-.float-bar.show { display: block; }
+/* ===== Скелетоны загрузки ===== */
+.skeleton { background: var(--skeleton); border-radius: 7px; }
+.skeleton--light { background: #F3F2F9; }
+.skeleton-chip { height: 40px; border-radius: 20px; background: rgba(255, 255, 255, 0.55); flex-shrink: 0; }
 
-/* Корзина — шторка снизу поверх затемнения. На компьютере ограничена по ширине. */
-.overlay {
-  position: fixed; inset: 0; z-index: 10;
-  display: none; align-items: flex-end;
-  background: rgba(0, 0, 0, 0.4);
+/* ===== Плашки «пусто» и «ошибка» по центру экрана ===== */
+.state {
+  min-height: 60vh;
+  padding: 32px 32px 40px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; text-align: center;
 }
-.overlay.open { display: flex; }
-.panel {
-  width: 100%; max-width: 560px; max-height: 85vh;
-  margin: 0 auto; overflow-y: auto;
-  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
-  background: var(--bg);
-  border-radius: 16px 16px 0 0;
+.state-icon {
+  width: 128px; height: 128px; margin-bottom: 8px;
+  border-radius: 50%; background: var(--holo);
+  display: flex; align-items: center; justify-content: center;
 }
-.panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.close { border: none; background: none; color: var(--hint); font-size: 20px; }
+.state-title { font-family: var(--title-font); font-weight: 500; font-size: 26px; line-height: 32px; }
+.state-text { font-size: 15px; line-height: 22px; color: var(--muted); }
+.state .btn-dark { margin-top: 12px; }
+.hint { font-size: 14px; line-height: 20px; color: var(--muted); }
 
-/* Строка товара в корзине: фото, название с ценой, счётчик. */
-.cart-item {
+/* ===== Кнопки ===== */
+.btn-dark {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 52px; padding: 0 28px;
+  border-radius: 16px; background: var(--dark); color: #FFFFFF;
+  font-size: 15px; font-weight: 700;
+}
+.btn-dark .icon { width: 18px; height: 18px; stroke-width: 2.2; }
+.btn-dark--wide { width: 100%; }
+.text-btn { height: 44px; padding: 0 10px; font-size: 14px; font-weight: 600; }
+.text-btn:disabled { opacity: 0.4; cursor: default; }
+.btn-holo {
+  width: 100%; height: 56px; padding: 0 20px;
+  border-radius: 18px; background: var(--holo);
+  font-size: 16px; font-weight: 700;
+  box-shadow: 0 8px 24px rgba(120, 110, 190, 0.25);
+}
+.btn-holo--split { display: flex; align-items: center; justify-content: space-between; }
+
+/* ===== Шапка экранов поиска и корзины ===== */
+.bar {
+  position: sticky; top: 0; z-index: 5;
+  height: 80px; padding: 16px;
+  border-radius: 0 0 28px 28px; background: var(--holo);
   display: flex; align-items: center; gap: 10px;
-  padding: 8px 0; border-bottom: 1px solid var(--bg2);
 }
-.cart-item img { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; }
-.cart-item .info { flex: 1; font-size: 14px; }
-.cart-item .stepper { margin-top: 0; }
-.total { display: flex; justify-content: space-between; font-weight: 700; padding: 14px 0; }
-.actions { display: flex; flex-direction: column; gap: 8px; }
-.empty { color: var(--hint); text-align: center; padding: 30px 0; }
+.bar--title { justify-content: space-between; }
+.bar-title { font-family: var(--title-font); font-weight: 500; font-size: 26px; letter-spacing: 0.5px; }
+
+/* Поле поиска с лиловой рамкой. */
+.search-field {
+  flex: 1; min-width: 0; height: 48px;
+  padding: 0 4px 0 14px;
+  display: flex; align-items: center; gap: 8px;
+  border: 2px solid var(--ring); border-radius: 16px; background: #FFFFFF;
+}
+.search-field input {
+  flex: 1; min-width: 0;
+  border: none; outline: none; background: transparent;
+  font-size: 16px; /* 16px — чтобы iOS не увеличивал страницу при фокусе */
+}
+.search-field input::-webkit-search-cancel-button { display: none; }
+.clear-btn { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+
+/* ===== Содержимое экранов поиска и корзины ===== */
+.content { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.rows { display: flex; flex-direction: column; gap: 10px; }
+.found { font-size: 13px; font-weight: 600; color: var(--muted); }
+
+/* Строка товара: фото, текст, кнопка или счётчик. */
+.row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px; border-radius: 22px;
+  background: var(--card); box-shadow: var(--shadow);
+}
+.row-img { width: 72px; height: 72px; flex-shrink: 0; border-radius: 16px; overflow: hidden; }
+.row-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.row-name { font-size: 15px; font-weight: 600; }
+.row-desc {
+  font-size: 12px; line-height: 16px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.row .price { margin-top: 4px; }
+mark { background: var(--mark); color: inherit; border-radius: 4px; padding: 0 1px; }
+
+/* Итог корзины. */
+.summary {
+  padding: 16px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.summary-row { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
+.summary-line { height: 1px; background: var(--line); }
+.summary-total { display: flex; justify-content: space-between; font-size: 18px; font-weight: 700; }
+
+/* ===== Нижняя закреплённая кнопка ===== */
+.bottom {
+  position: fixed; z-index: 10;
+  left: 50%; transform: translateX(-50%);
+  width: calc(min(100%, 560px) - 32px);
+  bottom: calc(16px + env(safe-area-inset-bottom));
+}
+.bottom--order { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.bottom-note { font-size: 12px; color: var(--muted); }
+
+/* ===== Всплывашка над нижней кнопкой ===== */
+.toast {
+  position: fixed; z-index: 11;
+  left: 50%; transform: translateX(-50%);
+  width: calc(min(100%, 560px) - 32px);
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  height: 52px; padding: 0 8px 0 14px;
+  border-radius: 16px; background: var(--dark); color: #FFFFFF;
+  display: flex; align-items: center; gap: 10px;
+  box-shadow: 0 10px 30px rgba(46, 50, 66, 0.3);
+  animation: toast-in 0.2s ease-out;
+}
+.toast-check {
+  width: 26px; height: 26px; flex-shrink: 0;
+  border-radius: 50%; background: var(--holo-soft); color: var(--dark);
+  display: flex; align-items: center; justify-content: center;
+}
+.toast-text { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toast-link { height: 44px; padding: 0 10px; color: #E2CCFF; font-size: 14px; font-weight: 700; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+}
+
+/* ===== Шторка категорий ===== */
+.overlay {
+  position: fixed; inset: 0; z-index: 20;
+  background: rgba(46, 50, 66, 0.42);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.sheet {
+  width: 100%; max-width: 560px; max-height: 85vh; overflow-y: auto;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0; background: #FFFFFF;
+  display: flex; flex-direction: column; gap: 16px;
+  animation: sheet-in 0.25s ease-out;
+}
+.sheet-handle { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #D9D7E8; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.sheet-title { font-family: var(--title-font); font-weight: 500; font-size: 24px; }
+.chips-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+@keyframes sheet-in {
+  from { transform: translateY(40px); opacity: 0; }
+}
+
+/* Если в системе выключена анимация — показываем всё сразу. */
+@media (prefers-reduced-motion: reduce) {
+  .toast, .sheet { animation: none; }
+}
