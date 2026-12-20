@@ -241,7 +241,8 @@ function changeQty(id, delta) {
   else cart[id] = next;
 
   saveCart();
-  renderAll();
+  // Обновляем только этот товар: полная перерисовка пересоздаёт <img>, и фото мигают.
+  refreshProduct(id);
 
   if (delta > 0) haptic("light");
   if (before === 0 && delta > 0) showToast(product);
@@ -315,12 +316,13 @@ function renderChips() {
 }
 
 /**
- * HTML карточки товара в сетке.
+ * Изменяемая часть карточки: текст и низ.
  * Если товар в корзине: цена переезжает под название, а вместо «+» — счётчик на всю ширину.
+ * Фото сюда не входит, чтобы при смене количества его не пересоздавать.
  * @param {object} p товар
  * @returns {string}
  */
-function cardHtml(p) {
+function cardBodyHtml(p) {
   const qty = cart[p.id] || 0;
   const name = escapeHtml(p.name);
   const price = formatPrice(p.price);
@@ -339,16 +341,28 @@ function cardHtml(p) {
        </div>`;
 
   return `
-    <article class="card ${qty ? "card--in-cart" : ""}">
-      <div class="card-img" style="background:${tintFor(p)}">
-        <img src="${escapeHtml(p.image)}" alt="${name}" loading="lazy">
-      </div>
       <div class="card-text">
         <span class="card-name">${name}</span>
         ${qty ? `<span class="price">${price}</span>` : ""}
         <span class="card-desc">${escapeHtml(p.description)}</span>
       </div>
-      ${foot}
+      ${foot}`;
+}
+
+/**
+ * HTML карточки целиком: фото + изменяемая часть.
+ * data-id нужен, чтобы потом найти карточку и обновить только её.
+ * @param {object} p товар
+ * @returns {string}
+ */
+function cardHtml(p) {
+  const qty = cart[p.id] || 0;
+  return `
+    <article class="card ${qty ? "card--in-cart" : ""}" data-id="${p.id}">
+      <div class="card-img" style="background:${tintFor(p)}">
+        <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" loading="lazy">
+      </div>
+      <div class="card-body">${cardBodyHtml(p)}</div>
     </article>`;
 }
 
@@ -363,12 +377,12 @@ function renderGrid() {
 // ===== Отрисовка: строки (поиск и корзина) =====
 
 /**
- * HTML строки товара: фото слева, текст, справа «+» или счётчик.
+ * Изменяемая часть строки: текст и справа «+» или счётчик. Без фото — по той же причине, что у карточки.
  * @param {object} p товар
  * @param {string} query строка поиска для подсветки ("" — без подсветки)
  * @returns {string}
  */
-function rowHtml(p, query) {
+function rowBodyHtml(p, query) {
   const qty = cart[p.id] || 0;
   const name = escapeHtml(p.name);
 
@@ -381,16 +395,27 @@ function rowHtml(p, query) {
     : `<button class="add-btn" data-action="add" data-id="${p.id}" aria-label="Добавить «${name}» в корзину">${ICON_PLUS}</button>`;
 
   return `
-    <article class="row">
-      <div class="row-img" style="background:${tintFor(p)}">
-        <img src="${escapeHtml(p.image)}" alt="" loading="lazy">
-      </div>
       <div class="row-text">
         <span class="row-name">${highlight(p.name, query)}</span>
         <span class="row-desc">${escapeHtml(p.description)}</span>
         <span class="price">${formatPrice(p.price)}</span>
       </div>
-      ${control}
+      ${control}`;
+}
+
+/**
+ * HTML строки целиком: фото слева + изменяемая часть.
+ * @param {object} p товар
+ * @param {string} query строка поиска для подсветки
+ * @returns {string}
+ */
+function rowHtml(p, query) {
+  return `
+    <article class="row" data-id="${p.id}">
+      <div class="row-img" style="background:${tintFor(p)}">
+        <img src="${escapeHtml(p.image)}" alt="" loading="lazy">
+      </div>
+      <div class="row-body">${rowBodyHtml(p, query)}</div>
     </article>`;
 }
 
@@ -442,12 +467,49 @@ function renderCart() {
   if (isEmpty) return;
 
   els.cartItems.innerHTML = entries.map(([id]) => rowHtml(findProduct(Number(id)), "")).join("");
+  renderCartSummary();
+}
 
+/** Рисует блок итога корзины. Вынесен отдельно, чтобы обновлять его без перерисовки строк. */
+function renderCartSummary() {
   const count = cartCount();
   els.cartSummary.innerHTML = `
     <div class="summary-row"><span>Товары, ${count} шт</span><span>${formatPrice(cartTotal())}</span></div>
     <div class="summary-line"></div>
     <div class="summary-total"><span>Итого</span><span>${formatPrice(cartTotal())}</span></div>`;
+}
+
+/**
+ * Обновляет на экране один товар после смены количества.
+ * Меняем только текст и кнопки — фото остаются те же, поэтому не мигают.
+ * Карточка в сетке и строка в поиске могут быть скрыты — их тоже обновляем,
+ * чтобы при возврате на экран всё было актуально.
+ * @param {number} id
+ */
+function refreshProduct(id) {
+  const p = findProduct(id);
+  const qty = cart[id] || 0;
+
+  const card = els.grid.querySelector(`.card[data-id="${id}"]`);
+  if (card) {
+    card.classList.toggle("card--in-cart", qty > 0);
+    card.querySelector(".card-body").innerHTML = cardBodyHtml(p);
+  }
+
+  const searchRow = els.searchBody.querySelector(`.row[data-id="${id}"]`);
+  if (searchRow) {
+    searchRow.querySelector(".row-body").innerHTML = rowBodyHtml(p, els.searchInput.value.trim());
+  }
+
+  // В корзине: товар с нулём убираем из списка; пустая корзина — экран «Корзина пуста».
+  if (view === "cart") {
+    const cartRow = els.cartItems.querySelector(`.row[data-id="${id}"]`);
+    if (cartCount() === 0) renderCart();
+    else if (cartRow && qty === 0) { cartRow.remove(); renderCartSummary(); }
+    else if (cartRow) { cartRow.querySelector(".row-body").innerHTML = rowBodyHtml(p, ""); renderCartSummary(); }
+  }
+
+  renderBottom();
 }
 
 /**

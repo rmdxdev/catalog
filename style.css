@@ -20,7 +20,9 @@
 
 /* Базовый сброс. Ширина ограничена, чтобы на компьютере каталог не растягивался. */
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { background: var(--bg); }
+/* touch-action: manipulation отключает зум по двойному тапу
+   (частый тап по +/− увеличивал страницу), а щипок двумя пальцами оставляет. */
+html { background: var(--bg); touch-action: manipulation; }
 body {
   font-family: Manrope, -apple-system, system-ui, sans-serif;
   color: var(--text);
@@ -122,7 +124,10 @@ button { cursor: pointer; border: none; background: none; }
 /* Крупные плитки: всегда одна в ряд, на любой ширине экрана. */
 .grid--wide { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .grid--wide .card { padding: 10px; gap: 10px; border-radius: 26px; }
-.grid--wide .card-img { aspect-ratio: 4 / 3; border-radius: 20px; }
+.grid--wide /* Обёртки изменяемой части карточки и строки. display: contents —
+   чтобы обёртка не ломала раскладку, а дети вели себя как прямые потомки. */
+.card-body, .row-body { display: contents; }
+.card-img { aspect-ratio: 4 / 3; border-radius: 20px; }
 .grid--wide .card-name { font-size: 17px; }
 .grid--wide .card-desc { font-size: 14px; line-height: 20px; }
 .grid--wide .price { font-size: 16px; }
