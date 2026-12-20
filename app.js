@@ -21,9 +21,6 @@ const ALL = "Все";
 // Иконки, которые рисуются из JS. Цвет берут из currentColor.
 const ICON_PLUS = '<svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="M12 5v14M5 12h14"/></svg>';
 const ICON_FILTER = '<svg aria-hidden="true" viewBox="0 0 24 24" class="icon icon--sm"><path d="M4 7h16M7 12h10M10 17h4"/></svg>';
-// Иконки кнопки вида: показываем тот вид, на который переключит нажатие.
-const ICON_LAYOUT_WIDE = '<svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/></svg>';
-const ICON_LAYOUT_GRID = '<svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>';
 const ICON_SEARCH_BIG = '<svg aria-hidden="true" viewBox="0 0 24 24" class="icon icon--big"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M8.5 11h5"/></svg>';
 
 // ===== Telegram =====
@@ -65,7 +62,7 @@ const els = {
   cartView: document.getElementById("cartView"),
   chips: document.getElementById("chips"),
   grid: document.getElementById("grid"),
-  layoutBtn: document.getElementById("layoutBtn"),
+  layoutBtns: document.querySelectorAll('[data-action="set-layout"]'),
   errorState: document.getElementById("errorState"),
   searchInput: document.getElementById("searchInput"),
   clearSearch: document.querySelector('[data-action="clear-search"]'),
@@ -109,12 +106,12 @@ function escapeHtml(str) {
 }
 
 /**
- * Форматирует цену с пробелами между разрядами: 180000 → «180 000 сум».
+ * Форматирует цену в рублях с пробелами между разрядами: 1490 → «1 490 ₽».
  * @param {number} n
  * @returns {string}
  */
 function formatPrice(n) {
-  return new Intl.NumberFormat("ru-RU").format(n) + " сум";
+  return new Intl.NumberFormat("ru-RU").format(n) + " ₽";
 }
 
 /**
@@ -263,19 +260,22 @@ function loadLayout() {
 }
 
 /**
- * Применяет вид к сетке и обновляет кнопку.
- * Подпись говорит, что сделает нажатие, — так понятнее для экранного диктора.
+ * Применяет вид к сетке и подсвечивает выбранную кнопку переключателя.
+ * aria-pressed одновременно красит кнопку (через CSS) и сообщает выбор экранному диктору.
  */
 function renderLayout() {
-  const wide = layout === "wide";
-  els.grid.classList.toggle("grid--wide", wide);
-  els.layoutBtn.innerHTML = wide ? ICON_LAYOUT_GRID : ICON_LAYOUT_WIDE;
-  els.layoutBtn.setAttribute("aria-label", wide ? "Показать по две в ряд" : "Показать по одной в ряд");
+  els.grid.classList.toggle("grid--wide", layout === "wide");
+  els.layoutBtns.forEach(btn => btn.setAttribute("aria-pressed", String(btn.dataset.layout === layout)));
 }
 
-/** Переключает вид плиток и сохраняет выбор. Ошибку хранилища глушим: вид просто не запомнится. */
-function toggleLayout() {
-  layout = layout === "wide" ? "grid" : "wide";
+/**
+ * Ставит вид плиток и сохраняет выбор. Повторное нажатие на уже выбранный вид ничего не делает.
+ * Ошибку хранилища глушим: вид просто не запомнится.
+ * @param {"grid"|"wide"} value
+ */
+function setLayout(value) {
+  if (value === layout || (value !== "grid" && value !== "wide")) return;
+  layout = value;
   try { localStorage.setItem("layout", layout); } catch (e) { /* без хранилища */ }
   renderLayout();
   haptic("light");
@@ -316,8 +316,8 @@ function renderChips() {
 }
 
 /**
- * Изменяемая часть карточки: текст и низ.
- * Если товар в корзине: цена переезжает под название, а вместо «+» — счётчик на всю ширину.
+ * Изменяемая часть карточки: название, цена, описание и низ.
+ * Низ — кнопка «В корзину» или, если товар уже в корзине, счётчик на всю ширину.
  * Фото сюда не входит, чтобы при смене количества его не пересоздавать.
  * @param {object} p товар
  * @returns {string}
@@ -325,28 +325,26 @@ function renderChips() {
 function cardBodyHtml(p) {
   const qty = cart[p.id] || 0;
   const name = escapeHtml(p.name);
-  const price = formatPrice(p.price);
 
+  // Внизу всегда одна строка высотой 44px — счётчик или кнопка «В корзину»,
+  // поэтому карточки в корзине и без неё одинаковой высоты и стоят ровно.
   const foot = qty
-    ? `<div class="card-foot">
-         <div class="stepper stepper--wide">
-           <button data-action="minus" data-id="${p.id}" aria-label="Убрать одну «${name}»">−</button>
-           <span class="stepper-count">${qty} шт</span>
-           <button data-action="plus" data-id="${p.id}" aria-label="Добавить ещё «${name}»">+</button>
-         </div>
+    ? `<div class="stepper stepper--wide">
+         <button data-action="minus" data-id="${p.id}" aria-label="Убрать одну «${name}»">−</button>
+         <span class="stepper-count">${qty} шт</span>
+         <button data-action="plus" data-id="${p.id}" aria-label="Добавить ещё «${name}»">+</button>
        </div>`
-    : `<div class="card-foot">
-         <span class="price">${price}</span>
-         <button class="add-btn" data-action="add" data-id="${p.id}" aria-label="Добавить «${name}» в корзину">${ICON_PLUS}</button>
-       </div>`;
+    : `<button class="buy-btn" data-action="add" data-id="${p.id}" aria-label="Добавить «${name}» в корзину">${ICON_PLUS}<span>В корзину</span></button>`;
 
   return `
       <div class="card-text">
-        <span class="card-name">${name}</span>
-        ${qty ? `<span class="price">${price}</span>` : ""}
+        <div class="card-head">
+          <span class="card-name">${name}</span>
+          <span class="price">${formatPrice(p.price)}</span>
+        </div>
         <span class="card-desc">${escapeHtml(p.description)}</span>
       </div>
-      ${foot}`;
+      <div class="card-foot">${foot}</div>`;
 }
 
 /**
@@ -361,6 +359,7 @@ function cardHtml(p) {
     <article class="card ${qty ? "card--in-cart" : ""}" data-id="${p.id}">
       <div class="card-img" style="background:${tintFor(p)}">
         <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" loading="lazy">
+        ${p.category ? `<span class="card-tag">${escapeHtml(p.category)}</span>` : ""}
       </div>
       <div class="card-body">${cardBodyHtml(p)}</div>
     </article>`;
@@ -707,7 +706,7 @@ document.addEventListener("click", (e) => {
     case "sheet-category": pendingCategory = el.dataset.category; renderSheetChips(); break;
     case "apply-category": applyCategory(); break;
     case "close-sheet":    closeSheet(); break;
-    case "toggle-layout":  toggleLayout(); break;
+    case "set-layout":     setLayout(el.dataset.layout); break;
     case "open-search":    showView("search"); break;
     case "clear-search":   els.searchInput.value = ""; renderSearch(); els.searchInput.focus(); break;
     case "open-cart":      showView("cart"); break;

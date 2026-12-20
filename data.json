@@ -1,14 +1,14 @@
 [
-  { "id": 1,  "name": "Единорог",          "category": "Фигурки",   "price": 180000, "description": "Фигурка с волнистой гривой, для полки",   "image": "images/shop1.webp" },
-  { "id": 2,  "name": "Дракончик",         "category": "Фигурки",   "price": 150000, "description": "Дракончик для любителей фэнтези",         "image": "images/shop2.webp" },
-  { "id": 3,  "name": "Луна-ночник",       "category": "Ночники",   "price": 220000, "description": "Ночник-луна с мягким тёплым светом",      "image": "images/shop3.webp" },
-  { "id": 4,  "name": "Звёздный брелок",   "category": "Брелоки",   "price": 45000,  "description": "Брелок-звезда для ключей и рюкзака",      "image": "images/shop4.webp" },
-  { "id": 5,  "name": "Феечка на луне",    "category": "Фигурки",   "price": 200000, "description": "Маленькая фея на полумесяце",             "image": "images/shop5.webp" },
-  { "id": 6,  "name": "Дракон на камне",   "category": "Фигурки",   "price": 190000, "description": "Фигурка для рабочего стола",              "image": "images/shop6.webp" },
-  { "id": 7,  "name": "Котик-брелок",      "category": "Брелоки",   "price": 40000,  "description": "Котик для ключей или сумки",              "image": "images/shop7.webp" },
-  { "id": 8,  "name": "Грибной домик",     "category": "Декор",     "price": 160000, "description": "Сказочный домик для полки",               "image": "images/shop8.webp" },
-  { "id": 9,  "name": "Планета",           "category": "Декор",     "price": 130000, "description": "Планета с кольцом на подставке",          "image": "images/shop9.webp" },
-  { "id": 10, "name": "Облачко-подставка", "category": "Подставки", "price": 90000,  "description": "Подставка для телефона в виде облака",    "image": "images/shop10.webp" },
-  { "id": 11, "name": "Магнит-звезда",     "category": "Магниты",   "price": 25000,  "description": "Магнит на холодильник",                   "image": "images/shop11.webp" },
-  { "id": 12, "name": "Ночник-замок",      "category": "Ночники",   "price": 210000, "description": "Ночник в виде сказочного замка",          "image": "images/shop12.webp" }
+  { "id": 1,  "name": "Единорог",          "category": "Фигурки",   "price": 1490,   "description": "Фигурка с волнистой гривой, для полки",   "image": "images/shop1.webp" },
+  { "id": 2,  "name": "Дракончик",         "category": "Фигурки",   "price": 1290,   "description": "Дракончик для любителей фэнтези",         "image": "images/shop2.webp" },
+  { "id": 3,  "name": "Луна-ночник",       "category": "Ночники",   "price": 1890,   "description": "Ночник-луна с мягким тёплым светом",      "image": "images/shop3.webp" },
+  { "id": 4,  "name": "Звёздный брелок",   "category": "Брелоки",   "price": 390,    "description": "Брелок-звезда для ключей и рюкзака",      "image": "images/shop4.webp" },
+  { "id": 5,  "name": "Феечка на луне",    "category": "Фигурки",   "price": 1690,   "description": "Маленькая фея на полумесяце",             "image": "images/shop5.webp" },
+  { "id": 6,  "name": "Дракон на камне",   "category": "Фигурки",   "price": 1590,   "description": "Фигурка для рабочего стола",              "image": "images/shop6.webp" },
+  { "id": 7,  "name": "Котик-брелок",      "category": "Брелоки",   "price": 350,    "description": "Котик для ключей или сумки",              "image": "images/shop7.webp" },
+  { "id": 8,  "name": "Грибной домик",     "category": "Декор",     "price": 1390,   "description": "Сказочный домик для полки",               "image": "images/shop8.webp" },
+  { "id": 9,  "name": "Планета",           "category": "Декор",     "price": 1190,   "description": "Планета с кольцом на подставке",          "image": "images/shop9.webp" },
+  { "id": 10, "name": "Облачко-подставка", "category": "Подставки", "price": 790,    "description": "Подставка для телефона в виде облака",    "image": "images/shop10.webp" },
+  { "id": 11, "name": "Магнит-звезда",     "category": "Магниты",   "price": 250,    "description": "Магнит на холодильник",                   "image": "images/shop11.webp" },
+  { "id": 12, "name": "Ночник-замок",      "category": "Ночники",   "price": 1790,   "description": "Ночник в виде сказочного замка",          "image": "images/shop12.webp" }
 ]

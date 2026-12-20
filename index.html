@@ -28,9 +28,16 @@
           <img class="brand-logo" src="images/logo.webp" alt="Логотип Glittfairy">
           <span class="brand-name">GLITTFAIRY</span>
         </div>
-        <!-- Кнопка вида плиток (иконку и подпись ставит app.js) и поиск. -->
+        <!-- Переключатель вида (две в ряд / одна крупная) и поиск. -->
         <div class="hero-actions">
-          <button class="icon-btn" data-action="toggle-layout" id="layoutBtn"></button>
+          <div class="view-switch" role="group" aria-label="Вид каталога">
+            <button data-action="set-layout" data-layout="grid" aria-label="По две в ряд" aria-pressed="true">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="icon--fill"><rect x="3" y="3" width="8" height="8" rx="2.5"/><rect x="13" y="3" width="8" height="8" rx="2.5"/><rect x="3" y="13" width="8" height="8" rx="2.5"/><rect x="13" y="13" width="8" height="8" rx="2.5"/></svg>
+            </button>
+            <button data-action="set-layout" data-layout="wide" aria-label="По одной в ряд" aria-pressed="false">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="icon--fill"><rect x="3" y="3" width="18" height="12" rx="3"/><rect x="3" y="17.5" width="12" height="3.5" rx="1.75"/></svg>
+            </button>
+          </div>
           <button class="icon-btn" data-action="open-search" aria-label="Поиск">
             <svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
           </button>

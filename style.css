@@ -74,8 +74,22 @@ button { cursor: pointer; border: none; background: none; }
   display: flex; align-items: center; justify-content: space-between;
 }
 .brand { display: flex; align-items: center; gap: 10px; }
-/* Кнопки справа в шапке: вид плиток и поиск. */
+/* Кнопки справа в шапке: переключатель вида и поиск. */
 .hero-actions { display: flex; gap: 8px; }
+/* Переключатель вида: две кнопки в одной «таблетке», выбранная — тёмная. */
+.view-switch {
+  height: 44px; padding: 4px;
+  border-radius: 22px; background: rgba(255, 255, 255, 0.7);
+  display: flex; gap: 2px;
+}
+.view-switch button {
+  width: 36px; height: 36px; border-radius: 18px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text);
+}
+.view-switch button[aria-pressed="true"] { background: var(--dark); color: #FFFFFF; }
+/* Иконки вида — залитые фигуры, а не контуры: так они читаются чётче в маленьком размере. */
+.icon--fill { width: 18px; height: 18px; fill: currentColor; stroke: none; }
 .brand-logo {
   width: 44px; height: 44px; border-radius: 50%;
   object-fit: cover; border: 2px solid #FFFFFF;
@@ -121,17 +135,10 @@ button { cursor: pointer; border: none; background: none; }
   display: grid; gap: 12px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-/* Крупные плитки: всегда одна в ряд, на любой ширине экрана. */
-.grid--wide { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.grid--wide .card { padding: 10px; gap: 10px; border-radius: 26px; }
-.grid--wide /* Обёртки изменяемой части карточки и строки. display: contents —
-   чтобы обёртка не ломала раскладку, а дети вели себя как прямые потомки. */
-.card-body, .row-body { display: contents; }
-.card-img { aspect-ratio: 4 / 3; border-radius: 20px; }
-.grid--wide .card-name { font-size: 17px; }
-.grid--wide .card-desc { font-size: 14px; line-height: 20px; }
-.grid--wide .price { font-size: 16px; }
 
+/* Карточка: фото сверху, под ним блок с текстом и кнопкой.
+   Сетка растягивает карточки ряда до одной высоты, а card-foot с margin-top: auto
+   прижимает кнопку к низу — так кнопки в ряду всегда на одной линии. */
 .card {
   border-radius: 22px; background: var(--card); box-shadow: var(--shadow);
   padding: 8px;
@@ -140,30 +147,67 @@ button { cursor: pointer; border: none; background: none; }
 /* Товар уже в корзине: лёгкая лиловая обводка. */
 .card--in-cart { box-shadow: 0 0 0 2px #E2CCFF, var(--shadow); }
 .card-img {
+  position: relative;
   width: 100%; aspect-ratio: 5 / 4;
   border-radius: 16px; overflow: hidden;
 }
 .card-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.card-text { padding: 0 4px; display: flex; flex-direction: column; gap: 2px; }
+/* Категория поверх фото — только у крупных плиток, в мелких она мешает. */
+.card-tag {
+  display: none;
+  position: absolute; top: 12px; left: 12px;
+  padding: 6px 12px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.85);
+  font-size: 12px; font-weight: 700;
+}
+/* Изменяемая часть карточки (текст и кнопка). Обычный flex-столбец,
+   который занимает всё место под фото. */
+.card-body { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.card-text { padding: 0 4px; display: flex; flex-direction: column; gap: 4px; }
+/* Название и цена: в мелкой плитке столбиком, в крупной — в одну строку. */
+.card-head { display: flex; flex-direction: column; gap: 2px; }
 .card-name { font-size: 14px; font-weight: 600; }
-/* Описание обрезаем до 2 строк, чтобы карточки были одной высоты. */
+/* Описание: ровно 2 строки места, даже если текст короче, —
+   иначе в ряду карточки с коротким и длинным описанием разъезжаются. */
 .card-desc {
-  font-size: 12px; line-height: 16px; color: var(--muted);
+  font-size: 12px; line-height: 16px; min-height: 32px; color: var(--muted);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.card-foot {
-  margin-top: auto; padding: 0 4px 4px;
-  display: flex; align-items: center; justify-content: space-between;
-}
-.price { font-size: 14px; font-weight: 700; }
+.card-foot { margin-top: auto; padding: 0 0 2px; }
+.price { font-size: 14px; font-weight: 700; white-space: nowrap; }
 
-/* Тёмная квадратная кнопка «+». */
+/* Кнопка «В корзину» на всю ширину карточки. */
+.buy-btn {
+  width: 100%; height: 44px;
+  border-radius: 14px; background: var(--dark); color: #FFFFFF;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 14px; font-weight: 700;
+}
+.buy-btn .icon { width: 16px; height: 16px; stroke-width: 2.6; }
+
+/* ===== Крупные плитки: одна в ряд на любой ширине ===== */
+.grid--wide { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.grid--wide .card { padding: 10px; gap: 12px; border-radius: 28px; }
+.grid--wide .card-img { aspect-ratio: 4 / 3; border-radius: 20px; }
+.grid--wide .card-tag { display: block; }
+.grid--wide .card-text { padding: 0 6px; gap: 6px; }
+.grid--wide .card-head { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 12px; }
+.grid--wide .card-name { font-family: var(--title-font); font-weight: 500; font-size: 22px; line-height: 28px; letter-spacing: 0.3px; }
+.grid--wide .card-head .price { font-size: 18px; }
+.grid--wide .card-desc { font-size: 14px; line-height: 20px; min-height: 0; -webkit-line-clamp: 3; }
+.grid--wide .buy-btn, .grid--wide .stepper--wide { height: 52px; border-radius: 16px; font-size: 15px; }
+
+/* Тёмная квадратная кнопка «+» — в строках поиска и корзины. */
 .add-btn {
   width: 44px; height: 44px; flex-shrink: 0;
   border-radius: 14px; background: var(--dark); color: #FFFFFF;
   display: flex; align-items: center; justify-content: center;
 }
 .add-btn .icon { width: 18px; height: 18px; stroke-width: 2.2; }
+
+/* Изменяемая часть строки — прозрачная обёртка, чтобы текст и кнопка
+   стояли в одном ряду с фото. */
+.row-body { display: contents; }
 
 /* Счётчик − N +. В карточке каталога — на всю ширину и с градиентом. */
 .stepper {
