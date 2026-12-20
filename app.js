@@ -1,7 +1,7 @@
 // ===== Настройки =====
 // Ник продавца без @: на него уйдёт заказ сообщением.
 // Замени на свой перед публикацией.
-const SELLER_USERNAME = "your_username";
+const SELLER_USERNAME = "glitfairy1";
 
 // Сколько миллисекунд висит всплывашка «… в корзине».
 const TOAST_MS = 2500;
@@ -44,6 +44,8 @@ if (inTelegram) {
 // view — открытый экран: "catalog", "search" или "cart".
 // pendingCategory — выбор в шторке, применяется только по кнопке «Показать модели».
 let PRODUCTS = [];
+// Порядок категорий из data.json (поле "categories"). По нему рисуются чипсы.
+let CATEGORY_ORDER = [];
 let cart = {};
 let activeCategory = ALL;
 let pendingCategory = ALL;
@@ -51,6 +53,8 @@ let view = "catalog";
 let loaded = false;
 let catalogScroll = 0;
 let toastTimer = null;
+// id товара, открытого в окне подробностей; null — окно закрыто.
+let openProductId = null;
 // Вид плиток: "grid" — две в ряд, "wide" — одна крупная. Запоминается между заходами.
 let layout = loadLayout();
 
@@ -80,6 +84,9 @@ const els = {
   toastText: document.getElementById("toastText"),
   sheet: document.getElementById("sheet"),
   sheetChips: document.getElementById("sheetChips"),
+  productSheet: document.getElementById("productSheet"),
+  productInfo: document.getElementById("productInfo"),
+  productFoot: document.getElementById("productFoot"),
 };
 
 // ===== Вспомогательные функции =====
@@ -164,11 +171,18 @@ function tintFor(p) {
 }
 
 /**
- * Список категорий в порядке появления в data.json, первым — «Все».
+ * Список категорий для чипсов, первым — «Все».
+ * Порядок — как в поле "categories" в data.json. Категории без товаров скрываем,
+ * чтобы покупатель не открыл пустой раздел.
+ * Если у товара категория, которой нет в списке (опечатка или забыли добавить),
+ * она всё равно появится — в конце, чтобы товар не пропал из фильтра.
  * @returns {string[]}
  */
 function categories() {
-  return [ALL, ...new Set(PRODUCTS.map(p => p.category).filter(Boolean))];
+  const used = new Set(PRODUCTS.map(p => p.category).filter(Boolean));
+  const ordered = CATEGORY_ORDER.filter(c => used.has(c));
+  const extra = [...used].filter(c => !CATEGORY_ORDER.includes(c));
+  return [ALL, ...ordered, ...extra];
 }
 
 /** @returns {number} общее количество штук в корзине */
@@ -349,6 +363,8 @@ function cardBodyHtml(p) {
 
 /**
  * HTML карточки целиком: фото + изменяемая часть.
+ * Окно товара открывается только по клику на фото — клик по счётчику
+ * или пустому месту карточки ничего не открывает.
  * data-id нужен, чтобы потом найти карточку и обновить только её.
  * @param {object} p товар
  * @returns {string}
@@ -357,10 +373,11 @@ function cardHtml(p) {
   const qty = cart[p.id] || 0;
   return `
     <article class="card ${qty ? "card--in-cart" : ""}" data-id="${p.id}">
-      <div class="card-img" style="background:${tintFor(p)}">
-        <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" loading="lazy">
+      <button class="card-img" style="background:${tintFor(p)}" data-action="open-product" data-id="${p.id}"
+              aria-label="Подробнее о «${escapeHtml(p.name)}»">
+        <img src="${escapeHtml(p.image)}" alt="" loading="lazy">
         ${p.category ? `<span class="card-tag">${escapeHtml(p.category)}</span>` : ""}
-      </div>
+      </button>
       <div class="card-body">${cardBodyHtml(p)}</div>
     </article>`;
 }
@@ -411,9 +428,10 @@ function rowBodyHtml(p, query) {
 function rowHtml(p, query) {
   return `
     <article class="row" data-id="${p.id}">
-      <div class="row-img" style="background:${tintFor(p)}">
+      <button class="row-img" style="background:${tintFor(p)}" data-action="open-product" data-id="${p.id}"
+              aria-label="Подробнее о «${escapeHtml(p.name)}»">
         <img src="${escapeHtml(p.image)}" alt="" loading="lazy">
-      </div>
+      </button>
       <div class="row-body">${rowBodyHtml(p, query)}</div>
     </article>`;
 }
@@ -508,6 +526,9 @@ function refreshProduct(id) {
     else if (cartRow) { cartRow.querySelector(".row-body").innerHTML = rowBodyHtml(p, ""); renderCartSummary(); }
   }
 
+  // Если этот товар открыт в окне подробностей — меняем только его кнопку.
+  if (openProductId === id) els.productFoot.innerHTML = productFootHtml(p);
+
   renderBottom();
 }
 
@@ -570,13 +591,14 @@ function showView(name) {
  */
 function updateBackButton() {
   if (!inTelegram) return;
-  if (view !== "catalog" || !els.sheet.hidden) tg.BackButton.show();
+  if (view !== "catalog" || !els.sheet.hidden || openProductId !== null) tg.BackButton.show();
   else tg.BackButton.hide();
 }
 
-/** Шаг назад: сначала закрываем шторку, потом возвращаемся в каталог. */
+/** Шаг назад: сначала закрываем окно товара, потом шторку, потом возвращаемся в каталог. */
 function goBack() {
-  if (!els.sheet.hidden) closeSheet();
+  if (openProductId !== null) closeProduct();
+  else if (!els.sheet.hidden) closeSheet();
   else if (view !== "catalog") showView("catalog");
 }
 
@@ -617,6 +639,63 @@ function applyCategory() {
   if (active) active.scrollIntoView({ inline: "center", block: "nearest" });
 }
 
+// ===== Окно товара =====
+
+/**
+ * Кнопка внизу окна: «В корзину · цена» или счётчик, если товар уже в корзине.
+ * @param {object} p товар
+ * @returns {string}
+ */
+function productFootHtml(p) {
+  const qty = cart[p.id] || 0;
+  const name = escapeHtml(p.name);
+  if (qty) {
+    return `
+      <div class="stepper stepper--wide">
+        <button data-action="minus" data-id="${p.id}" aria-label="Убрать одну «${name}»">−</button>
+        <span class="stepper-count">${qty} шт · ${formatPrice(p.price * qty)}</span>
+        <button data-action="plus" data-id="${p.id}" aria-label="Добавить ещё «${name}»">+</button>
+      </div>`;
+  }
+  return `<button class="buy-btn" data-action="add" data-id="${p.id}">${ICON_PLUS}<span>В корзину · ${formatPrice(p.price)}</span></button>`;
+}
+
+/**
+ * Открывает окно с полной информацией о товаре.
+ * Всплывашку прячем, чтобы она не висела под затемнением.
+ * @param {number} id
+ */
+function openProduct(id) {
+  const p = findProduct(id);
+  if (!p) return;
+  hideToast();
+  openProductId = id;
+
+  els.productInfo.innerHTML = `
+    <div class="product-img" style="background:${tintFor(p)}">
+      <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}">
+    </div>
+    ${p.category ? `<span class="product-cat">${escapeHtml(p.category)}</span>` : ""}
+    <div class="product-head">
+      <h2 class="product-title" id="productTitle">${escapeHtml(p.name)}</h2>
+      <span class="product-price">${formatPrice(p.price)}</span>
+    </div>
+    <p class="product-desc">${escapeHtml(p.description)}</p>`;
+  els.productFoot.innerHTML = productFootHtml(p);
+
+  els.productSheet.hidden = false;
+  // Длинное описание могли прокрутить в прошлый раз — начинаем сверху.
+  els.productSheet.querySelector(".sheet").scrollTop = 0;
+  updateBackButton();
+}
+
+/** Закрывает окно товара. */
+function closeProduct() {
+  openProductId = null;
+  els.productSheet.hidden = true;
+  updateBackButton();
+}
+
 // ===== Всплывашка =====
 
 /**
@@ -625,7 +704,8 @@ function applyCategory() {
  * @param {object} product
  */
 function showToast(product) {
-  if (view === "cart") return;
+  // В корзине и в открытом окне товара всплывашка не нужна: кнопка и так сменилась на счётчик.
+  if (view === "cart" || openProductId !== null) return;
   els.toastText.textContent = `${product.name} в корзине`;
   els.toast.hidden = false;
   clearTimeout(toastTimer);
@@ -707,6 +787,8 @@ document.addEventListener("click", (e) => {
     case "apply-category": applyCategory(); break;
     case "close-sheet":    closeSheet(); break;
     case "set-layout":     setLayout(el.dataset.layout); break;
+    case "open-product":   openProduct(id); break;
+    case "close-product":  closeProduct(); break;
     case "open-search":    showView("search"); break;
     case "clear-search":   els.searchInput.value = ""; renderSearch(); els.searchInput.focus(); break;
     case "open-cart":      showView("cart"); break;
@@ -725,9 +807,16 @@ els.sheet.addEventListener("click", (e) => {
   if (e.target === els.sheet) closeSheet();
 });
 
-// Escape закрывает шторку — удобно на компьютере.
+// Так же закрывается окно товара — кликом по затемнению вокруг.
+els.productSheet.addEventListener("click", (e) => {
+  if (e.target === els.productSheet) closeProduct();
+});
+
+// Escape закрывает окно товара или шторку — удобно на компьютере.
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !els.sheet.hidden) closeSheet();
+  if (e.key !== "Escape") return;
+  if (openProductId !== null) closeProduct();
+  else if (!els.sheet.hidden) closeSheet();
 });
 
 // Системная кнопка «Назад» в Telegram подписывается один раз.
@@ -736,21 +825,34 @@ if (inTelegram) tg.BackButton.onClick(goBack);
 // ===== Загрузка каталога =====
 
 /**
- * Загружает товары из data.json.
+ * Загружает каталог из data.json: { "categories": [...], "products": [...] }.
+ * Старый формат (просто массив товаров) тоже понимаем — тогда порядок категорий берётся из товаров.
  * cache: "no-cache" — чтобы после правки файла на GitHub не показывалась старая версия.
  * Товары без id, названия или цены отбрасываем, чтобы одна опечатка не ломала весь каталог.
- * @returns {Promise<object[]>}
- * @throws {Error} если файл не найден или в нём не массив
+ * Повторяющийся id — ошибка в данных: оставляем первый товар, а про второй пишем в консоль.
+ * @returns {Promise<{categories: string[], products: object[]}>}
+ * @throws {Error} если файл не найден или в нём нет списка товаров
  */
-async function loadProducts() {
+async function loadCatalog() {
   const res = await fetch("data.json", { cache: "no-cache" });
   if (!res.ok) throw new Error(`data.json: HTTP ${res.status}`);
   const data = await res.json();
-  if (!Array.isArray(data)) throw new Error("data.json должен быть массивом товаров");
 
-  return data
+  const list = Array.isArray(data) ? data : data.products;
+  if (!Array.isArray(list)) throw new Error('В data.json нет списка "products"');
+  const order = Array.isArray(data.categories) ? data.categories.filter(c => typeof c === "string") : [];
+
+  const seen = new Set();
+  const products = list
     .filter(p => Number.isInteger(p.id) && p.name && Number.isFinite(p.price))
+    .filter(p => {
+      if (seen.has(p.id)) { console.warn(`data.json: id ${p.id} повторяется, товар «${p.name}» пропущен`); return false; }
+      seen.add(p.id);
+      return true;
+    })
     .map(p => ({ description: "", category: "", image: "", ...p }));
+
+  return { categories: order, products };
 }
 
 /**
@@ -763,7 +865,9 @@ async function init() {
   renderLayout();
   renderSkeleton();
   try {
-    PRODUCTS = await loadProducts();
+    const catalog = await loadCatalog();
+    PRODUCTS = catalog.products;
+    CATEGORY_ORDER = catalog.categories;
     cart = loadCart();
     loaded = true;
     els.grid.removeAttribute("aria-busy");

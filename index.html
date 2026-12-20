@@ -127,10 +127,22 @@
     <button class="toast-link" data-action="open-cart">Открыть</button>
   </div>
 
+  <!-- Окно с подробной информацией о товаре. Содержимое рисует app.js.
+       Фото и текст — в productInfo, кнопка — отдельно в productFoot,
+       чтобы при +/− обновлять только её и фото не мигало. -->
+  <div class="overlay" id="productSheet" hidden>
+    <section class="sheet sheet--product" role="dialog" aria-modal="true" aria-labelledby="productTitle">
+      <button class="icon-btn product-close" data-action="close-product" aria-label="Закрыть">
+        <svg aria-hidden="true" viewBox="0 0 24 24" class="icon icon--sm"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div class="product-info" id="productInfo"></div>
+      <div class="product-foot" id="productFoot"></div>
+    </section>
+  </div>
+
   <!-- Шторка со всеми категориями. -->
   <div class="overlay" id="sheet" hidden>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-      <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-head">
         <h2 class="sheet-title" id="sheetTitle">Категории</h2>
         <button class="icon-btn icon-btn--soft" data-action="close-sheet" aria-label="Закрыть">
