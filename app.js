@@ -1,10 +1,11 @@
 // ===== Настройки =====
 // Ник продавца без @: на него уйдёт заказ сообщением.
 // Замени на свой перед публикацией.
-const SELLER_USERNAME = "@glitfairy1";
+const SELLER_USERNAME = "your_username";
 
 // Тестовые товары. Потом заменим на загрузку из Google Таблицы (CSV).
-// Фото случайные с picsum.photos; seed делает картинку постоянной для каждого товара.
+// Фото лежат в папке images/ рядом с index.html: shop1.webp … shop12.webp.
+// Путь относительный, поэтому работает и локально, и на GitHub Pages.
 const PRODUCTS = [
   { id: 1,  name: "Беспроводные наушники", category: "Электроника", price: 350000 },
   { id: 2,  name: "Умные часы",            category: "Электроника", price: 620000 },
@@ -18,7 +19,7 @@ const PRODUCTS = [
   { id: 10, name: "Рюкзак городской",      category: "Аксессуары",  price: 330000 },
   { id: 11, name: "Солнцезащитные очки",   category: "Аксессуары",  price: 150000 },
   { id: 12, name: "Кошелёк кожаный",       category: "Аксессуары",  price: 120000 },
-].map(p => ({ ...p, image: `https://picsum.photos/seed/shop${p.id}/600/600` }));
+].map(p => ({ ...p, image: `images/shop${p.id}.webp` }));
 
 // ===== Telegram =====
 // tg есть, если SDK загрузился; initData не пустой только внутри Telegram.
