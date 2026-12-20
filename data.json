@@ -6,7 +6,7 @@
   { "id": 5,  "name": "Феечка на луне",    "category": "Фигурки",   "price": 1690,   "description": "Маленькая фея на полумесяце",             "image": "images/shop5.webp" },
   { "id": 6,  "name": "Дракон на камне",   "category": "Фигурки",   "price": 1590,   "description": "Фигурка для рабочего стола",              "image": "images/shop6.webp" },
   { "id": 7,  "name": "Котик-брелок",      "category": "Брелоки",   "price": 350,    "description": "Котик для ключей или сумки",              "image": "images/shop7.webp" },
-  { "id": 8,  "name": "Грибной домик",     "category": "Декор",     "price": 1390,   "description": "Сказочный домик для полки",               "image": "images/shop8.webp" },
+  { "id": 8,  "name": "Грибной домик",     "category": "Декор",     "price": 1500,   "description": "Сказочный домик для полки",               "image": "images/shop8.webp" },
   { "id": 9,  "name": "Планета",           "category": "Декор",     "price": 1190,   "description": "Планета с кольцом на подставке",          "image": "images/shop9.webp" },
   { "id": 10, "name": "Облачко-подставка", "category": "Подставки", "price": 790,    "description": "Подставка для телефона в виде облака",    "image": "images/shop10.webp" },
   { "id": 11, "name": "Магнит-звезда",     "category": "Магниты",   "price": 250,    "description": "Магнит на холодильник",                   "image": "images/shop11.webp" },
