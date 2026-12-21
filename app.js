@@ -1,10 +1,6 @@
 // ===== Настройки =====
-// Ник продавца без @: на него уйдёт заказ сообщением.
-// Замени на свой перед публикацией.
-const SELLER_USERNAME = "glitfairy1";
-
-// Сколько миллисекунд висит всплывашка «… в корзине».
-const TOAST_MS = 2500;
+// Имя Telegram-канала без @. Кнопка «Перейти» ведёт на https://t.me/<канал>/<номер поста>.
+const CHANNEL = "glittfairy";
 
 // Пастельные подложки под фото: видны, пока картинка грузится,
 // и закрывают пустое место, если фото не квадратное.
@@ -19,7 +15,7 @@ const TINTS = [
 const ALL = "Все";
 
 // Иконки, которые рисуются из JS. Цвет берут из currentColor.
-const ICON_PLUS = '<svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="M12 5v14M5 12h14"/></svg>';
+const ICON_TG = '<svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="M21 4L3 11l6 2.5L21 4l-3 16-6.5-5L9 13.5M11.5 15l-2.5 4v-5.5"/></svg>';
 const ICON_FILTER = '<svg aria-hidden="true" viewBox="0 0 24 24" class="icon icon--sm"><path d="M4 7h16M7 12h10M10 17h4"/></svg>';
 const ICON_SEARCH_BIG = '<svg aria-hidden="true" viewBox="0 0 24 24" class="icon icon--big"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M8.5 11h5"/></svg>';
 
@@ -40,19 +36,16 @@ if (inTelegram) {
 }
 
 // ===== Состояние =====
-// PRODUCTS — товары из data.json, cart — { idТовара: количество }.
-// view — открытый экран: "catalog", "search" или "cart".
+// PRODUCTS — товары из data.json. view — открытый экран: "catalog" или "search".
 // pendingCategory — выбор в шторке, применяется только по кнопке «Показать модели».
 let PRODUCTS = [];
 // Порядок категорий из data.json (поле "categories"). По нему рисуются чипсы.
 let CATEGORY_ORDER = [];
-let cart = {};
 let activeCategory = ALL;
 let pendingCategory = ALL;
 let view = "catalog";
 let loaded = false;
 let catalogScroll = 0;
-let toastTimer = null;
 // id товара, открытого в окне подробностей; null — окно закрыто.
 let openProductId = null;
 // Вид плиток: "grid" — две в ряд, "wide" — одна крупная. Запоминается между заходами.
@@ -60,10 +53,8 @@ let layout = loadLayout();
 
 // Ссылки на элементы страницы, чтобы не искать их при каждой перерисовке.
 const els = {
-  app: document.querySelector(".app"),
   catalogView: document.getElementById("catalogView"),
   searchView: document.getElementById("searchView"),
-  cartView: document.getElementById("cartView"),
   chips: document.getElementById("chips"),
   grid: document.getElementById("grid"),
   layoutBtns: document.querySelectorAll('[data-action="set-layout"]'),
@@ -71,17 +62,6 @@ const els = {
   searchInput: document.getElementById("searchInput"),
   clearSearch: document.querySelector('[data-action="clear-search"]'),
   searchBody: document.getElementById("searchBody"),
-  cartFilled: document.getElementById("cartFilled"),
-  cartEmpty: document.getElementById("cartEmpty"),
-  cartItems: document.getElementById("cartItems"),
-  cartSummary: document.getElementById("cartSummary"),
-  clearCartBtn: document.getElementById("clearCartBtn"),
-  cartBar: document.getElementById("cartBar"),
-  cartBarBtn: document.getElementById("cartBarBtn"),
-  orderBar: document.getElementById("orderBar"),
-  orderBtn: document.getElementById("orderBtn"),
-  toast: document.getElementById("toast"),
-  toastText: document.getElementById("toastText"),
   sheet: document.getElementById("sheet"),
   sheetChips: document.getElementById("sheetChips"),
   productSheet: document.getElementById("productSheet"),
@@ -185,18 +165,6 @@ function categories() {
   return [ALL, ...ordered, ...extra];
 }
 
-/** @returns {number} общее количество штук в корзине */
-function cartCount() {
-  return Object.values(cart).reduce((sum, qty) => sum + qty, 0);
-}
-
-/** @returns {number} сумма корзины */
-function cartTotal() {
-  return Object.entries(cart).reduce(
-    (sum, [id, qty]) => sum + findProduct(Number(id)).price * qty, 0
-  );
-}
-
 /**
  * Короткая вибрация в Telegram. В браузере ничего не делает.
  * @param {"light"|"medium"} style
@@ -205,58 +173,49 @@ function haptic(style) {
   if (inTelegram && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(style);
 }
 
-// ===== Хранение корзины =====
+// ===== Ссылки на посты =====
 
 /**
- * Загружает корзину из localStorage.
- * Товары, которых уже нет в каталоге, отбрасываем, чтобы не сломать сумму.
- * В приватном режиме доступ к хранилищу кидает ошибку — тогда начинаем с пустой корзины.
- * @returns {Object<string, number>}
+ * Ссылка на пост товара: https://t.me/<CHANNEL>/<номер из поля "post">.
+ * Номер можно записать числом или строкой из цифр — ИИ и люди путают кавычки.
+ * Нет номера или 0 — возвращаем "", кнопка станет неактивной.
+ * @param {object} p товар
+ * @returns {string}
  */
-function loadCart() {
-  try {
-    const saved = JSON.parse(localStorage.getItem("cart") || "{}");
-    const result = {};
-    for (const [id, qty] of Object.entries(saved)) {
-      if (findProduct(Number(id)) && Number.isInteger(qty) && qty > 0) result[id] = qty;
-    }
-    return result;
-  } catch (e) {
-    return {};
-  }
+function linkFor(p) {
+  const post = String(p.post ?? "").trim();
+  if (/^[1-9]\d*$/.test(post)) return `https://t.me/${CHANNEL}/${post}`;
+  console.warn(`data.json: у товара ${p.id} нет номера поста в поле "post"`);
+  return "";
 }
 
 /**
- * Сохраняет корзину. Ошибку глушим:
- * без хранилища корзина просто живёт до закрытия страницы.
+ * HTML кнопки «Перейти» к посту. Это настоящая <a>: в браузере открывается сама,
+ * а в Telegram клик перехватывается и пост открывается внутри Telegram (см. openLink).
+ * Без ссылки рисуем ту же кнопку бледной и некликабельной, чтобы карточки стояли ровно.
+ * @param {object} p товар
+ * @param {"card"|"product"|"row"} place где кнопка: в карточке, в окне товара или в строке поиска
+ * @returns {string}
  */
-function saveCart() {
-  try {
-    localStorage.setItem("cart", JSON.stringify(cart));
-  } catch (e) { /* хранилище недоступно — работаем без него */ }
+function linkBtnHtml(p, place) {
+  const url = linkFor(p);
+  const cls = place === "row" ? "add-btn" : "buy-btn";
+  const text = place === "row" ? "" : `<span>${place === "product" ? "Перейти к посту" : "Перейти"}</span>`;
+  const aria = `Перейти к посту о «${escapeHtml(p.name)}»`;
+  if (!url) return `<span class="${cls} is-off" aria-disabled="true" aria-label="${aria}">${ICON_TG}${text}</span>`;
+  return `<a class="${cls}" href="${escapeHtml(url)}" target="_blank" rel="noopener"
+             data-action="open-link" aria-label="${aria}">${ICON_TG}${text}</a>`;
 }
 
 /**
- * Меняет количество товара. При нуле товар удаляется из корзины.
- * Первое добавление товара показывает всплывашку «… в корзине».
- * @param {number} id
- * @param {number} delta +1 или -1
+ * Открывает ссылку внутри Telegram: t.me — родным способом (пост или чат откроется в приложении),
+ * остальные — во встроенном браузере. В обычном браузере сюда не попадаем: работает сама <a>.
+ * @param {string} url
  */
-function changeQty(id, delta) {
-  const product = findProduct(id);
-  if (!product) return;
-
-  const before = cart[id] || 0;
-  const next = before + delta;
-  if (next <= 0) delete cart[id];
-  else cart[id] = next;
-
-  saveCart();
-  // Обновляем только этот товар: полная перерисовка пересоздаёт <img>, и фото мигают.
-  refreshProduct(id);
-
-  if (delta > 0) haptic("light");
-  if (before === 0 && delta > 0) showToast(product);
+function openLink(url) {
+  haptic("light");
+  if (/^https:\/\/t\.me\//i.test(url)) tg.openTelegramLink(url);
+  else tg.openLink(url);
 }
 
 // ===== Вид плиток =====
@@ -308,9 +267,8 @@ function renderSkeleton() {
       <div class="skeleton" style="width:70%;height:14px"></div>
       <div class="skeleton skeleton--light" style="width:92%;height:10px"></div>
       <div class="skeleton skeleton--light" style="width:60%;height:10px"></div>
-      <div class="card-foot" style="padding:0">
-        <div class="skeleton" style="width:40%;height:14px"></div>
-        <div class="skeleton" style="width:44px;height:44px;border-radius:14px"></div>
+      <div class="card-foot">
+        <div class="skeleton" style="width:100%;height:44px;border-radius:14px"></div>
       </div>
     </div>`;
   els.grid.innerHTML = card.repeat(4);
@@ -330,55 +288,43 @@ function renderChips() {
 }
 
 /**
- * Изменяемая часть карточки: название, цена, описание и низ.
- * Низ — кнопка «В корзину» или, если товар уже в корзине, счётчик на всю ширину.
- * Фото сюда не входит, чтобы при смене количества его не пересоздавать.
+ * Цена с подписью после косой черты: «780 ₽ / набор» или «210 ₽ / 1 модель».
+ * Подпись берётся из поля "set" (true — набор, false — одна модель).
+ * Поля нет или там не true/false — только цена, чтобы не показать неправду.
  * @param {object} p товар
- * @returns {string}
+ * @returns {string} HTML цены
  */
-function cardBodyHtml(p) {
-  const qty = cart[p.id] || 0;
-  const name = escapeHtml(p.name);
-
-  // Внизу всегда одна строка высотой 44px — счётчик или кнопка «В корзину»,
-  // поэтому карточки в корзине и без неё одинаковой высоты и стоят ровно.
-  const foot = qty
-    ? `<div class="stepper stepper--wide">
-         <button data-action="minus" data-id="${p.id}" aria-label="Убрать одну «${name}»">−</button>
-         <span class="stepper-count">${qty} шт</span>
-         <button data-action="plus" data-id="${p.id}" aria-label="Добавить ещё «${name}»">+</button>
-       </div>`
-    : `<button class="buy-btn" data-action="add" data-id="${p.id}" aria-label="Добавить «${name}» в корзину">${ICON_PLUS}<span>В корзину</span></button>`;
-
-  return `
-      <div class="card-text">
-        <div class="card-head">
-          <span class="card-name">${name}</span>
-          <span class="price">${formatPrice(p.price)}</span>
-        </div>
-        <span class="card-desc">${escapeHtml(p.description)}</span>
-      </div>
-      <div class="card-foot">${foot}</div>`;
+function priceHtml(p) {
+  const unit = p.set === true ? "набор" : p.set === false ? "1 модель" : "";
+  return formatPrice(p.price) + (unit ? `<span class="price-unit"> / ${unit}</span>` : "");
 }
 
 /**
- * HTML карточки целиком: фото + изменяемая часть.
- * Окно товара открывается только по клику на фото — клик по счётчику
- * или пустому месту карточки ничего не открывает.
- * data-id нужен, чтобы потом найти карточку и обновить только её.
+ * HTML карточки: фото, название, цена, описание и кнопка «Перейти».
+ * Окно товара открывается только по клику на фото.
+ * Внизу всегда кнопка высотой 44px, поэтому карточки в ряду стоят ровно.
  * @param {object} p товар
  * @returns {string}
  */
 function cardHtml(p) {
-  const qty = cart[p.id] || 0;
+  const name = escapeHtml(p.name);
   return `
-    <article class="card ${qty ? "card--in-cart" : ""}" data-id="${p.id}">
+    <article class="card" data-id="${p.id}">
       <button class="card-img" style="background:${tintFor(p)}" data-action="open-product" data-id="${p.id}"
-              aria-label="Подробнее о «${escapeHtml(p.name)}»">
+              aria-label="Подробнее о «${name}»">
         <img src="${escapeHtml(p.image)}" alt="" loading="lazy">
         ${p.category ? `<span class="card-tag">${escapeHtml(p.category)}</span>` : ""}
       </button>
-      <div class="card-body">${cardBodyHtml(p)}</div>
+      <div class="card-body">
+        <div class="card-text">
+          <div class="card-head">
+            <span class="card-name">${name}</span>
+            <span class="price">${priceHtml(p)}</span>
+          </div>
+          <span class="card-desc">${escapeHtml(p.description)}</span>
+        </div>
+        <div class="card-foot">${linkBtnHtml(p, "card")}</div>
+      </div>
     </article>`;
 }
 
@@ -390,37 +336,10 @@ function renderGrid() {
   els.grid.innerHTML = list.map(cardHtml).join("");
 }
 
-// ===== Отрисовка: строки (поиск и корзина) =====
+// ===== Отрисовка: поиск =====
 
 /**
- * Изменяемая часть строки: текст и справа «+» или счётчик. Без фото — по той же причине, что у карточки.
- * @param {object} p товар
- * @param {string} query строка поиска для подсветки ("" — без подсветки)
- * @returns {string}
- */
-function rowBodyHtml(p, query) {
-  const qty = cart[p.id] || 0;
-  const name = escapeHtml(p.name);
-
-  const control = qty
-    ? `<div class="stepper">
-         <button data-action="minus" data-id="${p.id}" aria-label="Убрать одну «${name}»">−</button>
-         <span class="stepper-count">${qty}</span>
-         <button data-action="plus" data-id="${p.id}" aria-label="Добавить ещё «${name}»">+</button>
-       </div>`
-    : `<button class="add-btn" data-action="add" data-id="${p.id}" aria-label="Добавить «${name}» в корзину">${ICON_PLUS}</button>`;
-
-  return `
-      <div class="row-text">
-        <span class="row-name">${highlight(p.name, query)}</span>
-        <span class="row-desc">${escapeHtml(p.description)}</span>
-        <span class="price">${formatPrice(p.price)}</span>
-      </div>
-      ${control}`;
-}
-
-/**
- * HTML строки целиком: фото слева + изменяемая часть.
+ * HTML строки результата поиска: фото слева, текст, справа кнопка-ссылка на пост.
  * @param {object} p товар
  * @param {string} query строка поиска для подсветки
  * @returns {string}
@@ -432,7 +351,12 @@ function rowHtml(p, query) {
               aria-label="Подробнее о «${escapeHtml(p.name)}»">
         <img src="${escapeHtml(p.image)}" alt="" loading="lazy">
       </button>
-      <div class="row-body">${rowBodyHtml(p, query)}</div>
+      <div class="row-text">
+        <span class="row-name">${highlight(p.name, query)}</span>
+        <span class="row-desc">${escapeHtml(p.description)}</span>
+        <span class="price">${priceHtml(p)}</span>
+      </div>
+      ${linkBtnHtml(p, "row")}
     </article>`;
 }
 
@@ -469,104 +393,20 @@ function renderSearch() {
     <div class="rows">${found.map(p => rowHtml(p, query)).join("")}</div>`;
 }
 
-// ===== Отрисовка: корзина =====
-
-/**
- * Рисует корзину: строки товаров и итог.
- */
-function renderCart() {
-  const entries = Object.entries(cart);
-  const isEmpty = entries.length === 0;
-
-  els.cartFilled.hidden = isEmpty;
-  els.cartEmpty.hidden = !isEmpty;
-  els.clearCartBtn.disabled = isEmpty;
-  if (isEmpty) return;
-
-  els.cartItems.innerHTML = entries.map(([id]) => rowHtml(findProduct(Number(id)), "")).join("");
-  renderCartSummary();
-}
-
-/** Рисует блок итога корзины. Вынесен отдельно, чтобы обновлять его без перерисовки строк. */
-function renderCartSummary() {
-  const count = cartCount();
-  els.cartSummary.innerHTML = `
-    <div class="summary-row"><span>Товары, ${count} шт</span><span>${formatPrice(cartTotal())}</span></div>
-    <div class="summary-line"></div>
-    <div class="summary-total"><span>Итого</span><span>${formatPrice(cartTotal())}</span></div>`;
-}
-
-/**
- * Обновляет на экране один товар после смены количества.
- * Меняем только текст и кнопки — фото остаются те же, поэтому не мигают.
- * Карточка в сетке и строка в поиске могут быть скрыты — их тоже обновляем,
- * чтобы при возврате на экран всё было актуально.
- * @param {number} id
- */
-function refreshProduct(id) {
-  const p = findProduct(id);
-  const qty = cart[id] || 0;
-
-  const card = els.grid.querySelector(`.card[data-id="${id}"]`);
-  if (card) {
-    card.classList.toggle("card--in-cart", qty > 0);
-    card.querySelector(".card-body").innerHTML = cardBodyHtml(p);
-  }
-
-  const searchRow = els.searchBody.querySelector(`.row[data-id="${id}"]`);
-  if (searchRow) {
-    searchRow.querySelector(".row-body").innerHTML = rowBodyHtml(p, els.searchInput.value.trim());
-  }
-
-  // В корзине: товар с нулём убираем из списка; пустая корзина — экран «Корзина пуста».
-  if (view === "cart") {
-    const cartRow = els.cartItems.querySelector(`.row[data-id="${id}"]`);
-    if (cartCount() === 0) renderCart();
-    else if (cartRow && qty === 0) { cartRow.remove(); renderCartSummary(); }
-    else if (cartRow) { cartRow.querySelector(".row-body").innerHTML = rowBodyHtml(p, ""); renderCartSummary(); }
-  }
-
-  // Если этот товар открыт в окне подробностей — меняем только его кнопку.
-  if (openProductId === id) els.productFoot.innerHTML = productFootHtml(p);
-
-  renderBottom();
-}
-
-/**
- * Показывает нужную нижнюю кнопку:
- * в каталоге и поиске — «Корзина · N шт», в корзине — «Оформить заказ».
- * Пока каталог не загрузился, кнопок нет.
- */
-function renderBottom() {
-  const count = cartCount();
-  const total = formatPrice(cartTotal());
-  const showCartBar = loaded && count > 0 && view !== "cart";
-  const showOrderBar = loaded && count > 0 && view === "cart";
-
-  els.cartBar.hidden = !showCartBar;
-  els.orderBar.hidden = !showOrderBar;
-  els.app.classList.toggle("app--order", showOrderBar);
-
-  els.cartBarBtn.innerHTML = `<span>Корзина · ${count} шт</span><span>${total}</span>`;
-  els.orderBtn.textContent = `Оформить заказ · ${total}`;
-}
-
-/** Перерисовывает всё, что зависит от корзины и открытого экрана. */
+/** Перерисовывает каталог и, если открыт, поиск. */
 function renderAll() {
   if (!loaded) return;
   renderChips();
   renderGrid();
   if (view === "search") renderSearch();
-  if (view === "cart") renderCart();
-  renderBottom();
 }
 
 // ===== Экраны и навигация =====
 
 /**
  * Переключает экран. Позицию прокрутки каталога запоминаем,
- * чтобы после поиска или корзины вернуться туда же.
- * @param {"catalog"|"search"|"cart"} name
+ * чтобы после поиска вернуться туда же.
+ * @param {"catalog"|"search"} name
  */
 function showView(name) {
   if (view === "catalog") catalogScroll = window.scrollY;
@@ -574,8 +414,6 @@ function showView(name) {
 
   els.catalogView.hidden = name !== "catalog";
   els.searchView.hidden = name !== "search";
-  els.cartView.hidden = name !== "cart";
-  if (name === "cart") hideToast();
 
   renderAll();
 
@@ -612,9 +450,8 @@ function renderSheetChips() {
             aria-pressed="${c === pendingCategory}">${escapeHtml(c)}</button>`).join("");
 }
 
-/** Открывает шторку, начиная с текущей категории. Всплывашку прячем, чтобы не висела поверх. */
+/** Открывает шторку, начиная с текущей категории. */
 function openSheet() {
-  hideToast();
   pendingCategory = activeCategory;
   renderSheetChips();
   els.sheet.hidden = false;
@@ -642,33 +479,12 @@ function applyCategory() {
 // ===== Окно товара =====
 
 /**
- * Кнопка внизу окна: «В корзину · цена» или счётчик, если товар уже в корзине.
- * @param {object} p товар
- * @returns {string}
- */
-function productFootHtml(p) {
-  const qty = cart[p.id] || 0;
-  const name = escapeHtml(p.name);
-  if (qty) {
-    return `
-      <div class="stepper stepper--wide">
-        <button data-action="minus" data-id="${p.id}" aria-label="Убрать одну «${name}»">−</button>
-        <span class="stepper-count">${qty} шт · ${formatPrice(p.price * qty)}</span>
-        <button data-action="plus" data-id="${p.id}" aria-label="Добавить ещё «${name}»">+</button>
-      </div>`;
-  }
-  return `<button class="buy-btn" data-action="add" data-id="${p.id}">${ICON_PLUS}<span>В корзину · ${formatPrice(p.price)}</span></button>`;
-}
-
-/**
  * Открывает окно с полной информацией о товаре.
- * Всплывашку прячем, чтобы она не висела под затемнением.
  * @param {number} id
  */
 function openProduct(id) {
   const p = findProduct(id);
   if (!p) return;
-  hideToast();
   openProductId = id;
 
   els.productInfo.innerHTML = `
@@ -678,10 +494,10 @@ function openProduct(id) {
     ${p.category ? `<span class="product-cat">${escapeHtml(p.category)}</span>` : ""}
     <div class="product-head">
       <h2 class="product-title" id="productTitle">${escapeHtml(p.name)}</h2>
-      <span class="product-price">${formatPrice(p.price)}</span>
+      <span class="product-price">${priceHtml(p)}</span>
     </div>
     <p class="product-desc">${escapeHtml(p.description)}</p>`;
-  els.productFoot.innerHTML = productFootHtml(p);
+  els.productFoot.innerHTML = linkBtnHtml(p, "product");
 
   els.productSheet.hidden = false;
   // Длинное описание могли прокрутить в прошлый раз — начинаем сверху.
@@ -696,79 +512,6 @@ function closeProduct() {
   updateBackButton();
 }
 
-// ===== Всплывашка =====
-
-/**
- * Показывает «Название в корзине» на TOAST_MS миллисекунд.
- * Таймер перезапускается, если товары добавляют подряд.
- * @param {object} product
- */
-function showToast(product) {
-  // В корзине и в открытом окне товара всплывашка не нужна: кнопка и так сменилась на счётчик.
-  if (view === "cart" || openProductId !== null) return;
-  els.toastText.textContent = `${product.name} в корзине`;
-  els.toast.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(hideToast, TOAST_MS);
-}
-
-/** Прячет всплывашку. */
-function hideToast() {
-  clearTimeout(toastTimer);
-  els.toast.hidden = true;
-}
-
-// ===== Заказ =====
-
-/**
- * Очищает корзину. В Telegram сначала спрашивает подтверждение родным окном,
- * в браузере чистит сразу.
- */
-function clearCart() {
-  const doClear = () => {
-    cart = {};
-    saveCart();
-    renderAll();
-  };
-  const question = "Убрать все товары из корзины?";
-  if (inTelegram && tg.isVersionAtLeast("6.2")) {
-    tg.showConfirm(question, ok => { if (ok) doClear(); });
-  } else {
-    // В браузере чистим сразу: системный confirm в некоторых встроенных окнах не показывается.
-    doClear();
-  }
-}
-
-/**
- * Собирает текст заказа и открывает чат с продавцом с готовым сообщением.
- * Бэкенд не нужен: покупатель сам нажимает «Отправить».
- * Если старый клиент не подставит текст, чат всё равно откроется.
- */
-function sendOrder() {
-  if (cartCount() === 0) return;
-  if (SELLER_USERNAME === "your_username") {
-    console.warn("Укажи свой ник в SELLER_USERNAME в начале app.js");
-  }
-
-  const lines = Object.entries(cart).map(([id, qty], i) => {
-    const p = findProduct(Number(id));
-    return `${i + 1}. ${p.name} × ${qty} = ${formatPrice(p.price * qty)}`;
-  });
-  const parts = ["Здравствуйте! Хочу заказать:", ...lines, "", `Итого: ${formatPrice(cartTotal())}`];
-
-  const url = `https://t.me/${SELLER_USERNAME}?text=${encodeURIComponent(parts.join("\n"))}`;
-  if (inTelegram) {
-    tg.openTelegramLink(url);
-  } else {
-    // Вне Telegram открываем ссылку через временный <a>: window.open часто блокируется.
-    const a = document.createElement("a");
-    a.href = url;
-    a.target = "_blank";
-    a.rel = "noopener";
-    a.click();
-  }
-}
-
 // ===== События =====
 // Один обработчик на всю страницу: кнопки помечены data-action.
 // Так клики работают и после перерисовки, без повторной подписки.
@@ -778,9 +521,10 @@ document.addEventListener("click", (e) => {
   const id = Number(el.dataset.id);
 
   switch (el.dataset.action) {
-    case "add":
-    case "plus":           changeQty(id, 1); break;
-    case "minus":          changeQty(id, -1); break;
+    case "open-link":
+      // В браузере ссылка открывается сама; в Telegram — через его методы, иначе пост не откроется в приложении.
+      if (inTelegram) { e.preventDefault(); openLink(el.href); }
+      break;
     case "category":       activeCategory = el.dataset.category; renderAll(); break;
     case "open-sheet":     openSheet(); break;
     case "sheet-category": pendingCategory = el.dataset.category; renderSheetChips(); break;
@@ -791,10 +535,7 @@ document.addEventListener("click", (e) => {
     case "close-product":  closeProduct(); break;
     case "open-search":    showView("search"); break;
     case "clear-search":   els.searchInput.value = ""; renderSearch(); els.searchInput.focus(); break;
-    case "open-cart":      showView("cart"); break;
     case "back":           goBack(); break;
-    case "clear-cart":     clearCart(); break;
-    case "order":          sendOrder(); break;
     case "reload":         window.location.reload(); break;
   }
 });
@@ -850,13 +591,13 @@ async function loadCatalog() {
       seen.add(p.id);
       return true;
     })
-    .map(p => ({ description: "", category: "", image: "", ...p }));
+    .map(p => ({ description: "", category: "", image: "", post: 0, ...p }));
 
   return { categories: order, products };
 }
 
 /**
- * Старт: скелетоны, загрузка товаров, корзина из хранилища, отрисовка.
+ * Старт: скелетоны, загрузка товаров, отрисовка.
  * Если data.json не загрузился (нет интернета, file:// без сервера, опечатка в JSON),
  * показываем экран ошибки с кнопкой «Обновить».
  */
@@ -868,7 +609,6 @@ async function init() {
     const catalog = await loadCatalog();
     PRODUCTS = catalog.products;
     CATEGORY_ORDER = catalog.categories;
-    cart = loadCart();
     loaded = true;
     els.grid.removeAttribute("aria-busy");
     renderAll();

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Glittfairy — каталог 3D-моделей</title>
 
-<!-- SDK Telegram Mini App: кнопка «Назад», вибрация, открытие чата.
+<!-- SDK Telegram Mini App: кнопка «Назад», вибрация, открытие постов внутри Telegram.
      В обычном браузере тоже грузится, код это учитывает. -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
@@ -82,54 +82,8 @@
     <main class="content" id="searchBody"></main>
   </section>
 
-  <!-- ===== Экран корзины ===== -->
-  <section class="view" id="cartView" hidden>
-    <div class="bar bar--title">
-      <button class="icon-btn" data-action="back" aria-label="Назад">
-        <svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="M15 5l-7 7 7 7"/></svg>
-      </button>
-      <h1 class="bar-title">Корзина</h1>
-      <button class="text-btn" data-action="clear-cart" id="clearCartBtn">Очистить</button>
-    </div>
-
-    <!-- Корзина с товарами. -->
-    <main class="content" id="cartFilled">
-      <div class="rows" id="cartItems"></div>
-      <section class="summary" id="cartSummary"></section>
-    </main>
-
-    <!-- Пустая корзина. -->
-    <div class="state" id="cartEmpty" hidden>
-      <div class="state-icon">
-        <svg aria-hidden="true" viewBox="0 0 24 24" class="icon icon--big"><path d="M6 7h12l-1 12H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
-      </div>
-      <h2 class="state-title">Корзина пуста</h2>
-      <p class="state-text">Добавьте модели из каталога, и они появятся здесь</p>
-      <button class="btn-dark" data-action="back">В каталог</button>
-    </div>
-  </section>
-
-  <!-- ===== Нижние кнопки ===== -->
-  <div class="bottom" id="cartBar" hidden>
-    <button class="btn-holo btn-holo--split" data-action="open-cart" id="cartBarBtn"></button>
-  </div>
-  <div class="bottom bottom--order" id="orderBar" hidden>
-    <button class="btn-holo" data-action="order" id="orderBtn"></button>
-    <span class="bottom-note">Заказ откроется в чате с продавцом</span>
-  </div>
-
-  <!-- Всплывашка «добавлено в корзину». -->
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
-    <span class="toast-check">
-      <svg aria-hidden="true" viewBox="0 0 24 24" class="icon icon--xs icon--bold"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-    </span>
-    <span class="toast-text" id="toastText"></span>
-    <button class="toast-link" data-action="open-cart">Открыть</button>
-  </div>
-
   <!-- Окно с подробной информацией о товаре. Содержимое рисует app.js.
-       Фото и текст — в productInfo, кнопка — отдельно в productFoot,
-       чтобы при +/− обновлять только её и фото не мигало. -->
+       Фото и текст — в productInfo, кнопка «Перейти» — в productFoot (прилипает к низу). -->
   <div class="overlay" id="productSheet" hidden>
     <section class="sheet sheet--product" role="dialog" aria-modal="true" aria-labelledby="productTitle">
       <button class="icon-btn product-close" data-action="close-product" aria-label="Закрыть">
