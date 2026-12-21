@@ -214,8 +214,15 @@ function linkBtnHtml(p, place) {
  */
 function openLink(url) {
   haptic("light");
-  if (/^https:\/\/t\.me\//i.test(url)) tg.openTelegramLink(url);
-  else tg.openLink(url);
+  if (/^https:\/\/t\.me\//i.test(url)) {
+    tg.openTelegramLink(url);
+    // Новые клиенты Telegram не закрывают каталог сами, и пост прокручивается под окном.
+    // Свернуть приложение из кода нельзя, поэтому закрываем его, чтобы пост было видно.
+    // Небольшая пауза — чтобы Telegram успел начать переход до закрытия.
+    setTimeout(() => tg.close(), 150);
+  } else {
+    tg.openLink(url);
+  }
 }
 
 // ===== Вид плиток =====
